@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "rose-atelier",
+  "name": "玫瑰画室",
+  "layout": "rose-showcase",
+  "image": "rose-hero.png",
+  "accent": "#d95779",
+  "accentDeep": "#9d3454",
+  "cream": "#fff9f8",
+  "creamSoft": "#fbecef",
+  "ink": "#3d252d",
+  "muted": "#9d7682",
+  "heroBrand": "玫瑰专属定制皮肤",
+  "heroEdition": "Doubao Desktop 限定版",
+  "heroScript": "Rose Atelier",
+  "heroTitle": "今天想创造什么？",
+  "heroSubtitle": "让灵感在这里慢慢盛开",
+  "polaroidCaption": "一页心情 · 一次相遇"
+}

@@ -1,0 +1,11 @@
+{
+  "name": "doubao-dream-skin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bash tests/run-tests.sh",
+    "check": "node scripts/injector.mjs --check-payload",
+    "build:release": "bash scripts/build-release.sh"
+  }
+}
