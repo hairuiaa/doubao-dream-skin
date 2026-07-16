@@ -3,6 +3,7 @@
   const CSS = __DOUBAO_DREAM_SKIN_CSS_JSON__;
   const THEME = __DOUBAO_DREAM_SKIN_THEME_JSON__;
   const ART = __DOUBAO_DREAM_SKIN_ART_JSON__;
+  const PET = __DOUBAO_DREAM_SKIN_PET_JSON__;
   const STYLE_ID = "doubao-dream-skin-style";
   const ROOT_CLASS = "doubao-dream-skin";
 
@@ -22,20 +23,24 @@
   root.style.setProperty("--dbs-cream-soft", THEME.creamSoft);
   root.style.setProperty("--dbs-ink", THEME.ink);
   root.style.setProperty("--dbs-muted", THEME.muted);
-  let artObjectUrl = null;
-  if (ART) {
-    const comma = ART.indexOf(",");
-    const mime = /^data:([^;,]+)/.exec(ART)?.[1] || "image/png";
-    const binary = atob(ART.slice(comma + 1));
+  const dataUrlToObjectUrl = (dataUrl) => {
+    if (!dataUrl) return null;
+    const comma = dataUrl.indexOf(",");
+    const mime = /^data:([^;,]+)/.exec(dataUrl)?.[1] || "image/png";
+    const binary = atob(dataUrl.slice(comma + 1));
     const bytes = new Uint8Array(binary.length);
     for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-    artObjectUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
-    root.style.setProperty("--dbs-art", `url("${artObjectUrl}")`);
-  }
+    return URL.createObjectURL(new Blob([bytes], { type: mime }));
+  };
+  const artObjectUrl = dataUrlToObjectUrl(ART);
+  const petObjectUrl = dataUrlToObjectUrl(PET);
+  if (artObjectUrl) root.style.setProperty("--dbs-art", `url("${artObjectUrl}")`);
+  if (petObjectUrl) root.style.setProperty("--dbs-pet-sheet", `url("${petObjectUrl}")`);
 
   const marked = new Set();
   const roseOrigins = new Map();
   let roseResizeObserver = null;
+  let petCleanup = () => {};
   const mark = (node, role) => {
     if (!(node instanceof Element)) return;
     node.dataset.dbsRole = role;
@@ -105,6 +110,177 @@
       roseResizeObserver.observe(showcase);
     }
   };
+
+  const createPetRuntime = () => {
+    if (!THEME.pet?.enabled || !petObjectUrl || !document.body) return () => {};
+    const existingPet = document.getElementById("doubao-dream-pet");
+    const existingToggle = document.getElementById("doubao-dream-pet-toggle");
+    existingPet?.remove();
+    existingToggle?.remove();
+
+    const pet = document.createElement("div");
+    pet.id = "doubao-dream-pet";
+    pet.setAttribute("role", "button");
+    pet.setAttribute("tabindex", "0");
+    pet.setAttribute("aria-label", `${THEME.pet.displayName || "豆宝"}：单击挥手，双击跳跃，可拖动`);
+    pet.innerHTML = '<span class="dbs-pet-sprite" aria-hidden="true"></span>';
+
+    const toggle = document.createElement("button");
+    toggle.id = "doubao-dream-pet-toggle";
+    toggle.type = "button";
+    toggle.textContent = "✿";
+    toggle.setAttribute("aria-label", "显示或隐藏豆宝桌宠");
+    toggle.title = "豆宝桌宠开关";
+
+    document.body.append(pet, toggle);
+    const sprite = pet.querySelector(".dbs-pet-sprite");
+    const states = {
+      idle: { row: 0, frames: 6, durations: [280, 110, 110, 140, 140, 320] },
+      "running-right": { row: 1, frames: 8, durations: [120, 120, 120, 120, 120, 120, 120, 220] },
+      "running-left": { row: 2, frames: 8, durations: [120, 120, 120, 120, 120, 120, 120, 220] },
+      waving: { row: 3, frames: 4, durations: [140, 140, 140, 280] },
+      jumping: { row: 4, frames: 5, durations: [140, 140, 140, 140, 280] },
+      failed: { row: 5, frames: 8, durations: [140, 140, 140, 140, 140, 140, 140, 240] },
+      waiting: { row: 6, frames: 6, durations: [150, 150, 150, 150, 150, 260] },
+      running: { row: 7, frames: 6, durations: [120, 120, 120, 120, 120, 220] },
+      review: { row: 8, frames: 6, durations: [150, 150, 150, 150, 150, 280] },
+    };
+    const enabledKey = "doubao-dream-skin:pet-enabled";
+    const positionKey = "doubao-dream-skin:pet-position";
+    const listeners = [];
+    const listen = (target, name, handler, options) => {
+      target.addEventListener(name, handler, options);
+      listeners.push(() => target.removeEventListener(name, handler, options));
+    };
+
+    let animationTimer = null;
+    let animationToken = 0;
+    let currentState = "idle";
+    let dragging = false;
+    let moved = false;
+    let dragStart = null;
+    let petStart = null;
+
+    const animate = (state, once = false, after = "idle") => {
+      const definition = states[state] || states.idle;
+      currentState = states[state] ? state : "idle";
+      pet.dataset.dbsPetState = currentState;
+      clearTimeout(animationTimer);
+      const token = ++animationToken;
+      let frame = 0;
+      let cycles = 0;
+      const tick = () => {
+        if (token !== animationToken || pet.hidden) return;
+        sprite.style.backgroundPosition = `${-frame * 192}px ${-definition.row * 208}px`;
+        const delay = definition.durations[frame] || 140;
+        frame += 1;
+        if (frame >= definition.frames) {
+          frame = 0;
+          cycles += 1;
+          if (once && cycles >= 1) {
+            animate(after);
+            return;
+          }
+        }
+        animationTimer = setTimeout(tick, delay);
+      };
+      tick();
+    };
+
+    const setEnabled = (enabled) => {
+      pet.hidden = !enabled;
+      toggle.dataset.dbsPetActive = String(enabled);
+      toggle.setAttribute("aria-pressed", String(enabled));
+      localStorage.setItem(enabledKey, String(enabled));
+      if (enabled) animate("idle");
+      else {
+        clearTimeout(animationTimer);
+        animationToken += 1;
+      }
+    };
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(positionKey) || "null");
+      if (saved && Number.isFinite(saved.left) && Number.isFinite(saved.top)) {
+        pet.style.left = `${Math.max(224, Math.min(innerWidth - 104, saved.left))}px`;
+        pet.style.top = `${Math.max(82, Math.min(innerHeight - 112, saved.top))}px`;
+        pet.style.right = "auto";
+        pet.style.bottom = "auto";
+      }
+    } catch {}
+
+    listen(toggle, "click", () => setEnabled(pet.hidden));
+    listen(pet, "click", () => {
+      if (!moved) animate("waving", true);
+    });
+    listen(pet, "dblclick", () => animate("jumping", true));
+    listen(pet, "keydown", (event) => {
+      if (event.key === "Enter") animate("waving", true);
+      if (event.key === " ") {
+        event.preventDefault();
+        animate("jumping", true);
+      }
+    });
+    listen(pet, "pointerdown", (event) => {
+      dragging = true;
+      moved = false;
+      dragStart = { x: event.clientX, y: event.clientY };
+      const rect = pet.getBoundingClientRect();
+      petStart = { left: rect.left, top: rect.top };
+      pet.setPointerCapture(event.pointerId);
+      pet.dataset.dbsPetDragging = "true";
+    });
+    listen(pet, "pointermove", (event) => {
+      if (!dragging) return;
+      const dx = event.clientX - dragStart.x;
+      const dy = event.clientY - dragStart.y;
+      if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+      pet.style.left = `${Math.max(224, Math.min(innerWidth - 104, petStart.left + dx))}px`;
+      pet.style.top = `${Math.max(82, Math.min(innerHeight - 112, petStart.top + dy))}px`;
+      pet.style.right = "auto";
+      pet.style.bottom = "auto";
+      if (Math.abs(dx) > 2 && currentState !== (dx > 0 ? "running-right" : "running-left")) {
+        animate(dx > 0 ? "running-right" : "running-left");
+      }
+    });
+    const finishDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      delete pet.dataset.dbsPetDragging;
+      const rect = pet.getBoundingClientRect();
+      localStorage.setItem(positionKey, JSON.stringify({ left: Math.round(rect.left), top: Math.round(rect.top) }));
+      animate("waiting", true);
+      setTimeout(() => { moved = false; }, 0);
+    };
+    listen(pet, "pointerup", finishDrag);
+    listen(pet, "pointercancel", finishDrag);
+    listen(document, "focusin", (event) => {
+      if (event.target instanceof Element && event.target.closest('[data-dbs-role="composer"], textarea, [contenteditable="true"]')) animate("review");
+    });
+    listen(document, "focusout", (event) => {
+      if (event.target instanceof Element && event.target.closest('[data-dbs-role="composer"], textarea, [contenteditable="true"]')) animate("waiting", true);
+    });
+    listen(window, "resize", () => {
+      const rect = pet.getBoundingClientRect();
+      if (rect.right > innerWidth || rect.bottom > innerHeight) {
+        pet.style.left = `${Math.max(224, Math.min(innerWidth - 104, rect.left))}px`;
+        pet.style.top = `${Math.max(82, Math.min(innerHeight - 112, rect.top))}px`;
+        pet.style.right = "auto";
+        pet.style.bottom = "auto";
+      }
+    });
+
+    setEnabled(localStorage.getItem(enabledKey) !== "false");
+    return () => {
+      clearTimeout(animationTimer);
+      animationToken += 1;
+      for (const removeListener of listeners) removeListener();
+      pet.remove();
+      toggle.remove();
+    };
+  };
+
+  petCleanup = createPetRuntime();
 
   const scan = () => {
     if (window.__DOUBAO_DREAM_SKIN_DISABLED__) return;
@@ -208,9 +384,10 @@
   const cleanup = () => {
     observer.disconnect();
     roseResizeObserver?.disconnect();
+    petCleanup();
     style.remove();
     root.classList.remove(ROOT_CLASS);
-    for (const property of ["--dbs-accent", "--dbs-accent-deep", "--dbs-cream", "--dbs-cream-soft", "--dbs-ink", "--dbs-muted", "--dbs-art"]) {
+    for (const property of ["--dbs-accent", "--dbs-accent-deep", "--dbs-cream", "--dbs-cream-soft", "--dbs-ink", "--dbs-muted", "--dbs-art", "--dbs-pet-sheet"]) {
       root.style.removeProperty(property);
     }
     for (const node of marked) {
@@ -228,6 +405,7 @@
     document.getElementById("doubao-rose-card-dock")?.remove();
     document.getElementById("doubao-rose-showcase")?.remove();
     if (artObjectUrl) URL.revokeObjectURL(artObjectUrl);
+    if (petObjectUrl) URL.revokeObjectURL(petObjectUrl);
     delete window.__DOUBAO_DREAM_SKIN_STATE__;
     return true;
   };

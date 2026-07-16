@@ -203,7 +203,29 @@ function validateTheme(theme, file) {
   for (const key of colorKeys) {
     if (!/^#[0-9a-f]{6}$/i.test(theme[key] || "")) throw new Error(`Invalid theme color: ${key}`);
   }
+  if (theme.pet !== undefined) {
+    if (!theme.pet || typeof theme.pet !== "object" || Array.isArray(theme.pet)) throw new Error("Theme pet must be an object");
+    if (typeof theme.pet.enabled !== "boolean") throw new Error("Theme pet.enabled must be a boolean");
+    if (theme.pet.enabled && (typeof theme.pet.spritesheet !== "string" || !theme.pet.spritesheet.trim())) {
+      throw new Error("Enabled theme pet must provide a spritesheet");
+    }
+  }
   return theme;
+}
+
+async function readImageDataUrl(assetsDir, relativePath, label) {
+  if (typeof relativePath !== "string" || !relativePath.trim()) return "";
+  const rootPath = path.resolve(assetsDir);
+  const imagePath = path.resolve(rootPath, relativePath);
+  if (imagePath !== rootPath && !imagePath.startsWith(`${rootPath}${path.sep}`)) {
+    throw new Error(`${label} must stay inside the assets directory`);
+  }
+  const image = await fs.readFile(imagePath);
+  if (image.length < 1 || image.length > 16 * 1024 * 1024) throw new Error(`${label} must be between 1 byte and 16 MB`);
+  const extension = path.extname(imagePath).toLowerCase();
+  const mime = extension === ".svg" ? "image/svg+xml" : extension === ".jpg" || extension === ".jpeg" ? "image/jpeg" : extension === ".webp" ? "image/webp" : extension === ".png" ? "image/png" : null;
+  if (!mime) throw new Error(`Unsupported ${label.toLowerCase()} format: ${extension || "missing"}`);
+  return `data:${mime};base64,${image.toString("base64")}`;
 }
 
 async function loadPayload(assetsDir = null) {
@@ -218,22 +240,16 @@ async function loadPayload(assetsDir = null) {
     fs.readFile(themePath, "utf8"),
   ]);
   const theme = validateTheme(JSON.parse(themeText), themePath);
-  let artDataUrl = "";
-  if (typeof theme.image === "string" && theme.image.trim()) {
-    if (path.basename(theme.image) !== theme.image) throw new Error("Theme image must stay inside the assets directory");
-    const imagePath = path.join(selectedAssets, theme.image);
-    const image = await fs.readFile(imagePath);
-    if (image.length < 1 || image.length > 16 * 1024 * 1024) throw new Error("Theme image must be between 1 byte and 16 MB");
-    const extension = path.extname(imagePath).toLowerCase();
-    const mime = extension === ".svg" ? "image/svg+xml" : extension === ".jpg" || extension === ".jpeg" ? "image/jpeg" : extension === ".webp" ? "image/webp" : extension === ".png" ? "image/png" : null;
-    if (!mime) throw new Error(`Unsupported theme image format: ${extension || "missing"}`);
-    artDataUrl = `data:${mime};base64,${image.toString("base64")}`;
-  }
+  const artDataUrl = await readImageDataUrl(selectedAssets, theme.image, "Theme image");
+  const petDataUrl = theme.pet?.enabled
+    ? await readImageDataUrl(selectedAssets, theme.pet.spritesheet, "Pet spritesheet")
+    : "";
   const payload = template
     .replace("__DOUBAO_DREAM_SKIN_VERSION_JSON__", JSON.stringify(VERSION))
     .replace("__DOUBAO_DREAM_SKIN_CSS_JSON__", JSON.stringify(css))
     .replace("__DOUBAO_DREAM_SKIN_THEME_JSON__", JSON.stringify(theme))
-    .replace("__DOUBAO_DREAM_SKIN_ART_JSON__", JSON.stringify(artDataUrl));
+    .replace("__DOUBAO_DREAM_SKIN_ART_JSON__", JSON.stringify(artDataUrl))
+    .replace("__DOUBAO_DREAM_SKIN_PET_JSON__", JSON.stringify(petDataUrl));
   return { payload, theme, bytes: Buffer.byteLength(payload) };
 }
 
