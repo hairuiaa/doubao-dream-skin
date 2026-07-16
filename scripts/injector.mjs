@@ -296,6 +296,16 @@ async function verify(session) {
         const node = document.getElementById('doubao-rose-showcase');
         return node ? { box: box(node), background: getComputedStyle(node).backgroundImage.slice(0, 80) } : null;
       })(),
+      pet: (() => {
+        const node = document.getElementById('doubao-dream-pet');
+        const toggle = document.getElementById('doubao-dream-pet-toggle');
+        return node ? {
+          box: box(node),
+          state: node.dataset.dbsPetState || null,
+          hidden: node.hidden,
+          toggleActive: toggle?.dataset.dbsPetActive || null,
+        } : null;
+      })(),
       viewport: { width: innerWidth, height: innerHeight },
       horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     };

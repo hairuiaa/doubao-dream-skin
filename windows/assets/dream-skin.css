@@ -338,6 +338,91 @@ html.doubao-dream-skin [data-dbs-role="composer"] button:hover {
   background: rgba(217, 87, 121, 0.1) !important;
 }
 
+#doubao-dream-pet {
+  position: fixed;
+  z-index: 80;
+  right: 28px;
+  bottom: 132px;
+  width: 100px;
+  height: 108px;
+  overflow: visible;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  filter: drop-shadow(0 10px 12px rgba(112, 45, 65, 0.2));
+  transition: filter 160ms ease, transform 160ms ease;
+}
+
+#doubao-dream-pet:hover,
+#doubao-dream-pet:focus-visible {
+  filter: drop-shadow(0 13px 15px rgba(112, 45, 65, 0.28));
+  outline: none;
+  transform: translateY(-2px);
+}
+
+#doubao-dream-pet[data-dbs-pet-dragging="true"] {
+  cursor: grabbing;
+  filter: drop-shadow(0 16px 18px rgba(112, 45, 65, 0.3));
+  transform: scale(1.03);
+}
+
+#doubao-dream-pet[hidden] {
+  display: none !important;
+}
+
+#doubao-dream-pet .dbs-pet-sprite {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  width: 192px;
+  height: 208px;
+  background-image: var(--dbs-pet-sheet);
+  background-position: 0 0;
+  background-repeat: no-repeat;
+  background-size: 1536px 1872px;
+  image-rendering: pixelated;
+  transform: scale(0.52);
+  transform-origin: left top;
+}
+
+#doubao-dream-pet-toggle {
+  all: unset;
+  position: fixed;
+  z-index: 90;
+  left: 176px;
+  bottom: 15px;
+  display: grid;
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid rgba(183, 76, 108, 0.2);
+  border-radius: 10px;
+  background: rgba(255, 252, 251, 0.78);
+  box-shadow: 0 5px 14px rgba(112, 45, 65, 0.1);
+  color: #bd496b;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(18px);
+  transition: transform 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+#doubao-dream-pet-toggle:hover,
+#doubao-dream-pet-toggle:focus-visible {
+  background: #fffaf9;
+  color: #9d3454;
+  outline: 2px solid rgba(217, 87, 121, 0.15);
+  transform: translateY(-1px);
+}
+
+#doubao-dream-pet-toggle[data-dbs-pet-active="false"] {
+  color: #bca5ab;
+  filter: grayscale(0.65);
+  opacity: 0.74;
+}
+
 html.doubao-dream-skin ::selection {
   background: rgba(217, 87, 121, 0.22);
   color: #3d252d;
@@ -355,6 +440,7 @@ html.doubao-dream-skin ::selection {
     transform: translateY(72px);
   }
   html.doubao-dream-skin [data-dbs-role="suggestion"]:hover { transform: translateY(68px) scale(1.01); }
+  #doubao-dream-pet { bottom: 116px; transform: scale(0.88); transform-origin: right bottom; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
